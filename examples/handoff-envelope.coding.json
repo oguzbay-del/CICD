@@ -1,0 +1,61 @@
+{
+  "run_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "task_id": "42",
+  "stage": "coding",
+  "status": "ok",
+  "handoff_to": "test_agent",
+  "metrics": {
+    "iteration": 2,
+    "max_iterations": 8,
+    "tokens_used": 15400,
+    "estimated_cost_usd": 0.31,
+    "duration_ms": 42600,
+    "budget_remaining_ratio": 0.78
+  },
+  "summary_md": "## Coding stage complete\n\nImplemented decision engine, schema validation, state-meta helpers and the GC script. All unit tests green locally.",
+  "artifacts": [
+    {
+      "name": "decision-engine.ts",
+      "path_or_url": "src/decision-engine.ts",
+      "kind": "file"
+    },
+    {
+      "name": "validate-envelope.ts",
+      "path_or_url": "src/validate-envelope.ts",
+      "kind": "file"
+    }
+  ],
+  "open_risks": [],
+  "next_action": "Run the full test suite and produce test_summary envelope",
+  "payload": {
+    "files_changed": [
+      {
+        "path": "src/decision-engine.ts",
+        "action": "created",
+        "lines_added": 145,
+        "lines_removed": 0
+      },
+      {
+        "path": "src/validate-envelope.ts",
+        "action": "created",
+        "lines_added": 48,
+        "lines_removed": 0
+      },
+      {
+        "path": "src/state-meta.ts",
+        "action": "created",
+        "lines_added": 62,
+        "lines_removed": 0
+      },
+      {
+        "path": "scripts/gc-orchestrator-state.ts",
+        "action": "created",
+        "lines_added": 180,
+        "lines_removed": 0
+      }
+    ],
+    "commit_message": "feat: implement core multi-agent orchestration primitives",
+    "tests_added": true,
+    "notes": "Decision engine forces escalation on secrets, budget exhaustion and repeated schema failures."
+  }
+}

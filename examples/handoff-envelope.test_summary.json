@@ -1,0 +1,35 @@
+{
+  "run_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "task_id": "42",
+  "stage": "test_summary",
+  "status": "ok",
+  "handoff_to": "review_agent",
+  "metrics": {
+    "iteration": 3,
+    "max_iterations": 8,
+    "tokens_used": 2100,
+    "estimated_cost_usd": 0.04,
+    "duration_ms": 8900,
+    "budget_remaining_ratio": 0.74
+  },
+  "summary_md": "## Test summary\n\nAll 27 unit tests passed. Coverage is above the required threshold.",
+  "artifacts": [
+    {
+      "name": "coverage-report",
+      "path_or_url": "coverage/lcov-report/index.html",
+      "kind": "test_report"
+    }
+  ],
+  "open_risks": [],
+  "next_action": "Proceed to code review",
+  "payload": {
+    "test_results": {
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "details": "All decision-engine and validation tests green"
+    },
+    "coverage_percent": 91.4,
+    "flaky_tests": []
+  }
+}

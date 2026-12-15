@@ -1,0 +1,68 @@
+{
+  "run_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "task_id": "42",
+  "stage": "planning",
+  "status": "ok",
+  "handoff_to": "coding_agent",
+  "metrics": {
+    "iteration": 1,
+    "max_iterations": 8,
+    "tokens_used": 6120,
+    "estimated_cost_usd": 0.14,
+    "duration_ms": 18400,
+    "budget_remaining_ratio": 0.95
+  },
+  "summary_md": "## Planning complete\n\nBroken the feature into four clear tasks. Architecture stays within the existing multi-agent handoff model.",
+  "artifacts": [
+    {
+      "name": "architecture-diagram.md",
+      "path_or_url": "docs/architecture.md",
+      "kind": "diagram",
+      "description": "High-level component diagram"
+    }
+  ],
+  "open_risks": [
+    {
+      "id": "R1",
+      "severity": "medium",
+      "description": "External model latency may affect coding stage SLA",
+      "mitigation": "Set a hard timeout and fall back to a faster model"
+    }
+  ],
+  "next_action": "Start coding the decision engine and schema validation",
+  "payload": {
+    "requirements": [
+      "Strict JSON Schema validation of every handoff",
+      "Safe-default decision engine",
+      "State persistence on dedicated branch",
+      "Weekly garbage collection of stale state"
+    ],
+    "architecture_notes": "Lead orchestrator owns the loop. Sub-agents only produce envelopes. Decision engine is the single source of truth for status overrides.",
+    "task_breakdown": [
+      {
+        "id": "t1",
+        "title": "Define and publish agent-handoff-contract.v1.json",
+        "owner_role": "planning_agent"
+      },
+      {
+        "id": "t2",
+        "title": "Implement decision-engine.ts with conflict resolution",
+        "owner_role": "coding_agent",
+        "depends_on": ["t1"]
+      },
+      {
+        "id": "t3",
+        "title": "Add state-meta helpers and GC script",
+        "owner_role": "coding_agent",
+        "depends_on": ["t1"]
+      },
+      {
+        "id": "t4",
+        "title": "Wire GitHub Actions workflows",
+        "owner_role": "coding_agent",
+        "depends_on": ["t2", "t3"]
+      }
+    ],
+    "estimated_complexity": "medium"
+  }
+}
