@@ -1,15 +1,6 @@
 /**
- * Dispatch one fresh "subagent" per plan task (subagent_per_task mode).
- *
- * In production this would call Claude / another model via API or MCP.
- * Here we simulate the control flow: load writing_plans envelope →
- * for each task produce a TaskResult → assemble a coding envelope →
- * run decision engine → persist state.
- *
- * Env:
- *   PLAN_ENVELOPE_PATH  path to writing_plans handoff-envelope.json
- *   STATE_DIR           where to write coding envelope + decision
- *   TASK_ID / RUN_ID    optional overrides
+ * Dispatch one fresh subagent per plan task.
+ * Uses Claude/MCP when configured; injects STM/LTM memory.
  */
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -17,10 +8,12 @@ import { join } from "node:path";
 import { assertValidEnvelope } from "../src/validate-envelope.js";
 import { evaluateEnvelope } from "../src/decision-engine.js";
 import { writeStateMeta } from "../src/state-meta.js";
+import { createMemoryStoreFromEnv } from "../src/memory-redis.js";
+import { createMcpBridge } from "../src/mcp-bridge.js";
+import { runClaudeSubagent } from "../src/claude-subagent.js";
 import type {
   AgentHandoffEnvelope,
   CodingPayload,
-  PlanTask,
   TaskResult,
   WritingPlansPayload,
 } from "../src/types.js";
@@ -34,34 +27,6 @@ function loadPlanEnvelope(path: string): AgentHandoffEnvelope {
   return raw;
 }
 
-/**
- * Placeholder for a real model call.
- * Replace with Claude/MCP invocation that receives only the task context.
- */
-async function runSubagentForTask(
-  task: PlanTask,
-  plan: WritingPlansPayload,
-  runId: string
-): Promise<TaskResult> {
-  const filesChanged = task.files.map((path) => ({
-    path,
-    action: "modified" as const,
-    lines_added: 20,
-    lines_removed: 5,
-  }));
-
-  return {
-    task_id: task.id,
-    status: "ok",
-    files_changed: filesChanged,
-    commit_message: `feat(${task.id}): ${task.title}`,
-    tests_added: task.tdd_required !== false,
-    tdd_followed: task.tdd_required !== false,
-    notes: `Subagent completed task ${task.id} for run ${runId}`,
-    subagent_model: process.env.SUBAGENT_MODEL || "simulated",
-  };
-}
-
 async function main() {
   const planPath =
     process.env.PLAN_ENVELOPE_PATH ||
@@ -73,18 +38,37 @@ async function main() {
 
   if (!existsSync(stateDir)) mkdirSync(stateDir, { recursive: true });
 
+  const memory = createMemoryStoreFromEnv(stateDir);
+  const mcp = createMcpBridge();
+
   const planEnv = loadPlanEnvelope(planPath);
   const planPayload = planEnv.payload as WritingPlansPayload;
   const effectiveTaskId = taskId || planEnv.task_id;
 
+  memory.put({
+    id: `${runId}-plan-start`,
+    scope: "stm",
+    key: "plan-start",
+    value: `Plan ${planEnv.parent_plan_id || planEnv.task_id} with ${planPayload.tasks.length} tasks`,
+    run_id: runId,
+    task_id: effectiveTaskId,
+    tags: ["plan", "start"],
+  });
+
   console.log(
-    `Dispatching ${planPayload.tasks.length} subagent(s) for task_id=${effectiveTaskId}`
+    `Dispatching ${planPayload.tasks.length} subagent(s) backend=${process.env.SUBAGENT_BACKEND || "simulated"}`
   );
 
   const results: TaskResult[] = [];
   for (const task of planPayload.tasks) {
     console.log(`  → subagent for ${task.id}: ${task.title}`);
-    const result = await runSubagentForTask(task, planPayload, runId);
+    const result = await runClaudeSubagent({
+      task,
+      plan: planPayload,
+      runId,
+      memory,
+      mcp,
+    });
     results.push(result);
   }
 
@@ -112,7 +96,7 @@ async function main() {
         planEnv.metrics.budget_remaining_ratio - results.length * 0.05
       ),
     },
-    summary_md: `## Coding (subagent_per_task)\n\nCompleted ${results.length} tasks.`,
+    summary_md: `## Coding (subagent_per_task)\n\nCompleted ${results.length} tasks via ${process.env.SUBAGENT_BACKEND || "simulated"}.`,
     artifacts: results.flatMap((r) =>
       r.files_changed.map((f) => ({
         name: f.path,
@@ -126,7 +110,6 @@ async function main() {
   };
 
   assertValidEnvelope(codingEnvelope);
-
   const decision = evaluateEnvelope(codingEnvelope);
   console.log("Decision:", decision);
 
@@ -146,12 +129,15 @@ async function main() {
     parent_plan_id: codingEnvelope.parent_plan_id,
   });
 
+  memory.put({
+    id: `ltm-plan-style-${effectiveTaskId}`,
+    scope: "ltm",
+    key: "last-plan-task-count",
+    value: String(planPayload.tasks.length),
+    tags: ["planning", "stats"],
+  });
+
   console.log(`✓ Coding envelope written to ${stateDir}`);
-  if (decision.tasks_needing_revision?.length) {
-    console.log(
-      `⚠ Tasks needing revision: ${decision.tasks_needing_revision.join(", ")}`
-    );
-  }
 }
 
 main().catch((err) => {
