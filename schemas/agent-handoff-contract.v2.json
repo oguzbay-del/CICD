@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/agent-handoff-contract.v2.json",
+  "title": "AgentHandoffEnvelopeV2",
+  "description": "Multi-agent E2E orchestration contract v2. Inspired by Superpowers methodology: brainstorming → writing_plans → coding (task-level subagents) → test_summary → review (two-stage: spec + quality).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "task_id",
+    "stage",
+    "status",
+    "handoff_to",
+    "metrics",
+    "summary_md",
+    "artifacts",
+    "open_risks",
+    "next_action",
+    "payload"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for the entire orchestration run"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable task / PR / feature identifier"
+    },
+    "parent_plan_id": {
+      "type": "string",
+      "description": "Optional link back to the writing_plans document / plan id"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "brainstorming",
+        "writing_plans",
+        "coding",
+        "test_summary",
+        "spec_review",
+        "quality_review",
+        "review"
+      ],
+      "description": "Current stage of the pipeline"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "needs_revision", "blocked", "escalated_to_human"],
+      "description": "Outcome of the current stage"
+    },
+    "handoff_to": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Next agent role or 'human'"
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "iteration",
+        "max_iterations",
+        "tokens_used",
+        "estimated_cost_usd",
+        "duration_ms",
+        "budget_remaining_ratio"
+      ],
+      "properties": {
+        "iteration": { "type": "integer", "minimum": 0 },
+        "max_iterations": { "type": "integer", "minimum": 1 },
+        "tokens_used": { "type": "integer", "minimum": 0 },
+        "estimated_cost_usd": { "type": "number", "minimum": 0 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "budget_remaining_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "summary_md": {
+      "type": "string",
+      "description": "Human-readable markdown summary"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "path_or_url", "kind"],
+        "properties": {
+          "name": { "type": "string" },
+          "path_or_url": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["file", "diff", "test_report", "diagram", "plan", "design_doc", "other"]
+          },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "open_risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "description"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "critical"]
+          },
+          "description": { "type": "string" },
+          "mitigation": { "type": "string" }
+        }
+      }
+    },
+    "next_action": { "type": "string" },
+    "payload": {
+      "description": "Stage-specific payload"
+    },
+    "secrets_exposed": { "type": "boolean" },
+    "requires_human_approval": { "type": "boolean" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "stage": { "const": "brainstorming" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["intent", "design_summary", "alternatives_considered", "open_questions"],
+            "properties": {
+              "intent": {
+                "type": "string",
+                "description": "What the user is actually trying to achieve"
+              },
+              "design_summary": {
+                "type": "string",
+                "description": "Short design the builder can plan from"
+              },
+              "alternatives_considered": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "open_questions": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "design_doc_path": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "stage": { "const": "writing_plans" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["goal", "architecture", "tech_stack", "tasks"],
+            "properties": {
+              "goal": { "type": "string" },
+              "architecture": { "type": "string" },
+              "tech_stack": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "spec_path": { "type": "string" },
+              "tasks": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "title",
+                    "files",
+                    "verification",
+                    "estimated_minutes"
+                  ],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "description": { "type": "string" },
+                    "files": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "description": "Exact file paths the task will touch"
+                    },
+                    "verification": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "description": "Commands or checks that prove the task is done"
+                    },
+                    "depends_on": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "estimated_minutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 30,
+                      "description": "Bite-sized: ideally 2-5 minutes, hard cap 30"
+                    },
+                    "tdd_required": {
+                      "type": "boolean",
+                      "default": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "stage": { "const": "coding" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["mode", "results"],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["single", "subagent_per_task"],
+                "description": "single = one agent did all work; subagent_per_task = fresh subagent per plan task"
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["task_id", "status", "files_changed", "commit_message"],
+                  "properties": {
+                    "task_id": { "type": "string" },
+                    "status": {
+                      "type": "string",
+                      "enum": ["ok", "needs_revision", "blocked"]
+                    },
+                    "files_changed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["path", "action"],
+                        "properties": {
+                          "path": { "type": "string" },
+                          "action": {
+                            "type": "string",
+                            "enum": ["created", "modified", "deleted"]
+                          },
+                          "lines_added": { "type": "integer" },
+                          "lines_removed": { "type": "integer" }
+                        }
+                      }
+                    },
+                    "commit_message": { "type": "string" },
+                    "tests_added": { "type": "boolean" },
+                    "tdd_followed": {
+                      "type": "boolean",
+                      "description": "True if RED-GREEN-REFACTOR was followed"
+                    },
+                    "notes": { "type": "string" },
+                    "subagent_model": { "type": "string" }
+                  }
+                }
+              },
+              "aggregate_commit_message": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "stage": { "const": "test_summary" } } },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["test_results", "coverage_percent"],
+            "properties": {
+              "test_results": {
+                "type": "object",
+                "required": ["passed", "failed", "skipped"],
+                "properties": {
+                  "passed": { "type": "integer", "minimum": 0 },
+                  "failed": { "type": "integer", "minimum": 0 },
+                  "skipped": { "type": "integer", "minimum": 0 },
+                  "details": { "type": "string" }
+                }
+              },
+              "coverage_percent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "flaky_tests": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "tdd_violations": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Task ids that skipped RED-GREEN-REFACTOR"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stage": {
+            "enum": ["spec_review", "quality_review", "review"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["review_type", "decision", "findings"],
+            "properties": {
+              "review_type": {
+                "type": "string",
+                "enum": ["spec_compliance", "code_quality", "full"],
+                "description": "spec_compliance = does it match the plan? code_quality = style, design, risks. full = both."
+              },
+              "decision": {
+                "type": "string",
+                "enum": ["approve", "request_changes", "comment"]
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["severity", "body"],
+                  "properties": {
+                    "task_id": { "type": "string" },
+                    "path": { "type": "string" },
+                    "line": { "type": "integer" },
+                    "severity": {
+                      "type": "string",
+                      "enum": ["nit", "suggestion", "blocking"]
+                    },
+                    "body": { "type": "string" },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "spec_mismatch",
+                        "missing_test",
+                        "design",
+                        "readability",
+                        "security",
+                        "performance",
+                        "other"
+                      ]
+                    }
+                  }
+                }
+              },
+              "overall_quality": {
+                "type": "string",
+                "enum": ["excellent", "good", "acceptable", "poor"]
+              },
+              "tasks_reviewed": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
