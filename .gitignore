@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.orchestrator-state/
+*.log
+.DS_Store
+coverage/
+.env
+.env.*
