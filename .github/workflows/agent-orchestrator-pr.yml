@@ -12,18 +12,21 @@ on:
       stage:
         description: "Stage to run"
         required: false
-        default: "planning"
+        default: "writing_plans"
         type: choice
         options:
-          - planning
+          - brainstorming
+          - writing_plans
           - coding
           - test_summary
-          - review
+          - spec_review
+          - quality_review
 
 permissions:
   contents: write
   pull-requests: write
   issues: write
+  statuses: write
 
 concurrency:
   group: agent-orch-${{ github.event.pull_request.number || github.run_id }}
@@ -52,18 +55,53 @@ jobs:
         id: meta
         run: |
           TASK_ID="${{ github.event.inputs.task_id || github.event.pull_request.number || github.run_id }}"
-          STAGE="${{ github.event.inputs.stage || 'planning' }}"
+          STAGE="${{ github.event.inputs.stage || 'writing_plans' }}"
           echo "task_id=$TASK_ID" >> $GITHUB_OUTPUT
           echo "stage=$STAGE" >> $GITHUB_OUTPUT
           echo "run_id=$(uuidgen)" >> $GITHUB_OUTPUT
 
-      - name: Run stage agent (demo)
+      - name: Setup isolated worktree
+        id: worktree
+        env:
+          TASK_ID: ${{ steps.meta.outputs.task_id }}
+          BASE_REF: ${{ github.base_ref || 'main' }}
+          WORKTREE_ROOT: ${{ runner.temp }}/worktrees
+        run: |
+          npx tsx scripts/setup-worktree.ts || true
+          echo "path=${{ runner.temp }}/worktrees/${{ steps.meta.outputs.task_id }}" >> $GITHUB_OUTPUT
+
+      - name: Dispatch subagents (when stage is coding)
+        if: steps.meta.outputs.stage == 'coding'
+        env:
+          TASK_ID: ${{ steps.meta.outputs.task_id }}
+          RUN_ID: ${{ steps.meta.outputs.run_id }}
+          STATE_DIR: .orchestrator-state
+          PLAN_ENVELOPE_PATH: examples/handoff-envelope.writing_plans.json
+        run: npx tsx scripts/dispatch-subagents.ts
+
+      - name: Run stage agent (demo / non-coding)
+        if: steps.meta.outputs.stage != 'coding'
         env:
           TASK_ID: ${{ steps.meta.outputs.task_id }}
           RUN_ID: ${{ steps.meta.outputs.run_id }}
           STAGE: ${{ steps.meta.outputs.stage }}
           STATE_DIR: .orchestrator-state
-        run: npx tsx scripts/run-stage-agent.ts
+        run: npx tsx scripts/run-stage-agent.ts || true
+
+      - name: Report to PR (comment + status check)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          STATE_DIR: .orchestrator-state
+        run: |
+          if [ -f .orchestrator-state/decision.json ]; then
+            npx tsx scripts/report-to-pr.ts
+          else
+            echo "No decision.json – skip report"
+          fi
 
       - name: Upload state artifacts
         uses: actions/upload-artifact@v4
@@ -71,8 +109,3 @@ jobs:
           name: orchestrator-state-${{ steps.meta.outputs.task_id }}
           path: .orchestrator-state/
           retention-days: 14
-
-      # In a full implementation you would also:
-      # - Push the state to the orchestrator-state branch under state/<task_id>/
-      # - Post a PR comment with the summary_md and decision
-      # - Set a required status check based on final_status
