@@ -1,0 +1,43 @@
+{
+  "run_id": "b7e2c1a0-4f3d-4e8b-9c2a-1d5e6f7a8b9c",
+  "task_id": "feat-multi-agent-v2",
+  "parent_plan_id": "plan-2026-12-16-multi-agent-v2",
+  "stage": "quality_review",
+  "status": "ok",
+  "handoff_to": "human",
+  "metrics": {
+    "iteration": 6,
+    "max_iterations": 12,
+    "tokens_used": 7400,
+    "estimated_cost_usd": 0.17,
+    "duration_ms": 19200,
+    "budget_remaining_ratio": 0.58
+  },
+  "summary_md": "## Code quality review\n\nClean, readable, and consistent with the rest of the codebase. Ready for human final approval.",
+  "artifacts": [],
+  "open_risks": [
+    {
+      "id": "R1",
+      "severity": "low",
+      "description": "GC script still assumes `gh` CLI for PR state checks",
+      "mitigation": "Already falls back to age-only deletion"
+    }
+  ],
+  "next_action": "Human approval and merge decision",
+  "requires_human_approval": true,
+  "payload": {
+    "review_type": "code_quality",
+    "decision": "approve",
+    "findings": [
+      {
+        "path": "src/decision-engine.ts",
+        "line": 142,
+        "severity": "nit",
+        "body": "Consider extracting the TDD-skipper filter into a small helper.",
+        "category": "readability"
+      }
+    ],
+    "overall_quality": "good",
+    "tasks_reviewed": ["t1", "t2", "t3", "t4"]
+  }
+}

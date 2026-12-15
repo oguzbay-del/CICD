@@ -1,6 +1,5 @@
 /**
  * Helpers for reading and writing meta.json inside a task state directory.
- * meta.json is the primary source of truth for garbage collection.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,17 +7,15 @@ import { join } from "node:path";
 import type { Stage, StateMeta } from "./types";
 
 export interface WriteStateMetaParams {
-  stateDir: string;          // e.g. ".orchestrator-state" or full path to task dir
+  stateDir: string;
   task_id: string;
   run_id: string;
   stage: Stage;
   pr_number?: number | null;
   pr_state?: "open" | "closed" | "merged" | null;
+  parent_plan_id?: string | null;
 }
 
-/**
- * Write (or overwrite) meta.json for a task.
- */
 export function writeStateMeta(params: WriteStateMetaParams): void {
   const {
     stateDir,
@@ -27,6 +24,7 @@ export function writeStateMeta(params: WriteStateMetaParams): void {
     stage,
     pr_number = null,
     pr_state = null,
+    parent_plan_id = null,
   } = params;
 
   if (!existsSync(stateDir)) {
@@ -40,15 +38,13 @@ export function writeStateMeta(params: WriteStateMetaParams): void {
     updated_at: new Date().toISOString(),
     pr_number,
     pr_state,
+    parent_plan_id,
   };
 
   const target = join(stateDir, "meta.json");
   writeFileSync(target, JSON.stringify(meta, null, 2) + "\n", "utf8");
 }
 
-/**
- * Read meta.json if it exists.
- */
 export function readStateMeta(stateDir: string): StateMeta | null {
   const target = join(stateDir, "meta.json");
   if (!existsSync(target)) return null;

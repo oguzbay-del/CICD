@@ -1,0 +1,35 @@
+{
+  "run_id": "b7e2c1a0-4f3d-4e8b-9c2a-1d5e6f7a8b9c",
+  "task_id": "feat-multi-agent-v2",
+  "parent_plan_id": "plan-2026-12-16-multi-agent-v2",
+  "stage": "spec_review",
+  "status": "ok",
+  "handoff_to": "quality_review_agent",
+  "metrics": {
+    "iteration": 5,
+    "max_iterations": 12,
+    "tokens_used": 6100,
+    "estimated_cost_usd": 0.14,
+    "duration_ms": 16800,
+    "budget_remaining_ratio": 0.65
+  },
+  "summary_md": "## Spec compliance review\n\nAll four plan tasks are present and match the written plan. No blocking mismatches.",
+  "artifacts": [],
+  "open_risks": [],
+  "next_action": "Proceed to quality_review",
+  "payload": {
+    "review_type": "spec_compliance",
+    "decision": "approve",
+    "findings": [
+      {
+        "task_id": "t2",
+        "path": "src/decision-engine.ts",
+        "severity": "suggestion",
+        "body": "nextStage() helper is useful – consider exporting it from the public API.",
+        "category": "other"
+      }
+    ],
+    "overall_quality": "good",
+    "tasks_reviewed": ["t1", "t2", "t3", "t4"]
+  }
+}
