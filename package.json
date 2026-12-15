@@ -1,12 +1,15 @@
 {
   "name": "multi-agent-cicd-orchestration",
-  "version": "1.0.0",
-  "description": "Multi-agent E2E development orchestration with strict handoff contracts, decision engine, and state management",
+  "version": "2.1.0",
+  "description": "Multi-agent E2E orchestration with Superpowers-inspired workflow, subagent dispatch, worktrees, PR reporting, and STM/LTM memory",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc",
     "validate:example": "tsx scripts/run-stage-agent.ts",
+    "dispatch": "tsx scripts/dispatch-subagents.ts",
+    "worktree": "tsx scripts/setup-worktree.ts",
+    "report": "tsx scripts/report-to-pr.ts",
     "gc": "tsx scripts/gc-orchestrator-state.ts",
     "resume": "tsx scripts/resume-from-human-approval.ts"
   },
