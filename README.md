@@ -1,97 +1,95 @@
-# Multi-Agent CI/CD Orchestration System
+# Multi-Agent CI/CD Orchestration System (v2)
 
-A production-oriented **multi-agent orchestration framework** for end-to-end (E2E) application development.  
-It enables a lead orchestrator agent to plan, distribute work to specialized sub-agents (or external models), enforce strict handoff contracts, track budgets/iterations, and escalate safely to humans when needed.
+A production-oriented **multi-agent orchestration framework** for end-to-end development, now extended with ideas from the [Superpowers](https://github.com/obra/superpowers) methodology.
 
-This repository implements the design principles of a robust agent handoff system with:
+Agents no longer jump straight into code. They follow a mandatory, contract-first pipeline:
 
-- Strict JSON Schema contracts between stages
-- Stage-aware payloads (`planning` → `coding` → `test_summary` → `review`)
-- Safe defaults on conflicting signals
-- State persistence on a dedicated `orchestrator-state` branch
-- Automated garbage collection of stale task state
-- Clear human escalation paths
+```
+brainstorming → writing_plans → coding (subagent per task)
+       → test_summary → spec_review → quality_review → human
+```
 
 ---
 
-## Architecture Overview
+## What’s New in v2
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                    Lead Orchestrator                        │
-│  (plans, routes, validates envelopes, enforces budget)      │
-└────────────┬────────────────────────────────┬────────────────┘
-             │                               │
-    ┌────────▼────────┐             ┌────────▼────────┐
-    │  Planning Agent │             │  Coding Agent(s)│
-    │  (high-reasoning│             │  (can be cheaper│
-    │   model)        │             │   / faster models)
-    └────────┬────────┘             └────────┬────────┘
-             │                               │
-             └──────────┬────────────────────┘
-                        │
-               ┌────────▼────────┐
-               │  Test / Review  │
-               │  Agents         │
-               └────────┬────────┘
-                        │
-               ┌────────▼────────┐
-               │ Human Escalation│
-               │ (when required) │
-               └─────────────────┘
-```
-
-### Core Concepts
-
-| Concept | Description |
+| Feature | Description |
 |---------|-------------|
-| **Handoff Envelope** | The single source of truth passed between agents. Validated against a strict JSON Schema. |
-| **Stage** | One of: `planning`, `coding`, `test_summary`, `review` |
-| **Status** | `ok` · `needs_revision` · `blocked` · `escalated_to_human` |
-| **Budget & Iteration Limits** | Prevent runaway costs and infinite loops |
-| **Safe Defaults** | Conflicting signals (e.g. `status: ok` but tests failed) are forced to a more restrictive status |
-| **State Branch** | All task state lives on `orchestrator-state` branch under `state/<task_id>/` |
+| **brainstorming stage** | Forces intent extraction and a design summary before any plan |
+| **writing_plans stage** | Bite-sized tasks (2–15 min) with exact file paths + verification steps |
+| **subagent_per_task mode** | Fresh subagent context per plan task; results collected in one coding envelope |
+| **Two-stage review** | `spec_review` (does it match the plan?) then `quality_review` (code quality) |
+| **Stronger TDD rules** | Decision engine rejects coding results that skip RED-GREEN-REFACTOR |
+| **Task-level revision** | Decision engine can return the list of task ids that need rework |
+
+v1 schema and examples remain for reference; new work should use **v2**.
 
 ---
 
-## Handoff Envelope Contract
-
-Every agent must produce a valid envelope. The schema lives at:
+## Stage Flow
 
 ```
-schemas/agent-handoff-contract.v1.json
+┌──────────────────┐
+│  brainstorming   │  Intent + design doc
+└────────┬─────────┘
+         ▼
+┌──────────────────┐
+│  writing_plans   │  Goal, architecture, bite-sized tasks
+└────────┬─────────┘
+         ▼
+┌──────────────────┐
+│     coding       │  mode: single | subagent_per_task
+│  (per-task results)
+└────────┬─────────┘
+         ▼
+┌──────────────────┐
+│  test_summary    │  Pass/fail + coverage + TDD violations
+└────────┬─────────┘
+         ▼
+┌──────────────────┐
+│   spec_review    │  Does implementation match the plan?
+└────────┬─────────┘
+         ▼
+┌──────────────────┐
+│  quality_review  │  Style, design, security, readability
+└────────┬─────────┘
+         ▼
+┌──────────────────┐
+│      review /    │  Final human gate
+│      human       │
+└──────────────────┘
 ```
-
-### Required top-level fields
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `run_id` | string (uuid) | Unique identifier for the entire orchestration run |
-| `task_id` | string | Stable task identifier (usually matches PR or issue number) |
-| `stage` | enum | Current stage |
-| `status` | enum | Outcome of this stage |
-| `handoff_to` | string | Next agent role or `"human"` |
-| `metrics` | object | Tokens, cost, duration, iteration count, etc. |
-| `summary_md` | string | Human-readable markdown summary |
-| `artifacts` | array | List of produced files / links |
-| `open_risks` | array | Remaining risks |
-| `next_action` | string | Recommended next step |
-| `payload` | object | Stage-specific data (validated via `oneOf`) |
-
-### Status Transition Rules (enforced by decision engine)
-
-| Condition | Forced Status | Handoff |
-|-----------|---------------|---------|
-| Schema / type violation (first time) | `needs_revision` | Same agent |
-| Repeated schema violation (≥ 2) | `escalated_to_human` | `human` |
-| `iteration >= max_iterations` | `escalated_to_human` | `human` |
-| Budget exhausted or no-progress (2 turns) | `blocked` or `escalated_to_human` | `human` |
-| Security flag (`secrets_exposed`, irreversible action) | `escalated_to_human` | `human` |
-| `status: ok` but tests failed / risks high | Override to `needs_revision` | Coding or Review agent |
 
 ---
 
-## Directory Structure
+## Handoff Envelope (v2)
+
+Schema: `schemas/agent-handoff-contract.v2.json`
+
+Core fields are unchanged from v1. New / enhanced fields:
+
+| Field | Notes |
+|-------|-------|
+| `stage` | Now includes `brainstorming`, `writing_plans`, `spec_review`, `quality_review` |
+| `parent_plan_id` | Links coding / review envelopes back to the plan |
+| `payload` (writing_plans) | Rich `tasks[]` with `files`, `verification`, `estimated_minutes`, `tdd_required` |
+| `payload` (coding) | `mode` + `results[]` (one entry per plan task, optional `subagent_model`) |
+| `payload` (review*) | `review_type`: `spec_compliance` \| `code_quality` \| `full` + structured findings |
+
+---
+
+## Decision Engine Rules (v2 additions)
+
+- **writing_plans**: any task > 15 min or zero tasks → `needs_revision`
+- **coding** (`subagent_per_task`): any task result ≠ ok → `needs_revision` + list of task ids
+- **coding**: `tdd_followed === false` or `tests_added === false` on a TDD-required task → `needs_revision`
+- **test_summary**: failed tests or `tdd_violations` → `needs_revision`
+- **spec_review / quality_review**: blocking findings or `request_changes` → `needs_revision` (optionally with task ids)
+- Unchanged: secrets, budget, iteration limit, repeated schema failures still escalate to human
+
+---
+
+## Directory Layout
 
 ```
 .
@@ -99,21 +97,23 @@ schemas/agent-handoff-contract.v1.json
 ├── package.json
 ├── tsconfig.json
 ├── schemas/
-│   └── agent-handoff-contract.v1.json
+│   ├── agent-handoff-contract.v1.json   (legacy)
+│   └── agent-handoff-contract.v2.json   ← current
 ├── src/
-│   ├── types.ts                 # Shared TypeScript types
-│   ├── validate-envelope.ts     # Schema validation
-│   ├── state-meta.ts            # meta.json read/write helpers
-│   └── decision-engine.ts       # Safe-default & escalation logic
+│   ├── types.ts
+│   ├── validate-envelope.ts
+│   ├── decision-engine.ts
+│   └── state-meta.ts
 ├── scripts/
-│   ├── gc-orchestrator-state.ts # Weekly cleanup of old state
-│   ├── run-stage-agent.ts       # Example stage runner
+│   ├── gc-orchestrator-state.ts
+│   ├── run-stage-agent.ts
 │   └── resume-from-human-approval.ts
 ├── examples/
-│   ├── handoff-envelope.planning.json
+│   ├── handoff-envelope.brainstorming.json
+│   ├── handoff-envelope.writing_plans.json
 │   ├── handoff-envelope.coding.json
-│   ├── handoff-envelope.test_summary.json
-│   └── handoff-envelope.review.json
+│   ├── handoff-envelope.spec_review.json
+│   └── handoff-envelope.quality_review.json
 └── .github/workflows/
     ├── agent-orchestrator-pr.yml
     └── weekly-state-gc.yml
@@ -121,22 +121,16 @@ schemas/agent-handoff-contract.v1.json
 
 ---
 
-## State Persistence
+## Design Principles
 
-All live task state is stored on the dedicated branch `orchestrator-state`:
-
-```
-orchestrator-state/
-└── state/
-    └── <task_id>/
-        ├── handoff-envelope.json
-        ├── progress-state.json
-        ├── pr-ref.json
-        ├── meta.json              # updated_at, stage, pr_number, run_id
-        └── decision.json          # last decision engine output
-```
-
-`meta.json` is the key for garbage collection (age + PR status).
+1. **Contract-first** – Agents only communicate via validated envelopes.
+2. **Design before code** – brainstorming + writing_plans are mandatory.
+3. **Bite-sized tasks** – Junior-engineer-readable steps with verification.
+4. **Fresh context per task** – Prefer `subagent_per_task` to avoid pollution.
+5. **Two-stage review** – Spec compliance first, then code quality.
+6. **Evidence over claims** – TDD and test results override self-declared “ok”.
+7. **Human-in-the-loop** – Clear escalation paths; never silent failure.
+8. **Auditable** – Every handoff carries metrics, risks, and artifacts.
 
 ---
 
@@ -145,34 +139,26 @@ orchestrator-state/
 ```bash
 npm install
 npm run build
-npm run validate:example   # validate example envelopes against the schema
 ```
 
-### Running the garbage collector locally
+Validate an example:
 
 ```bash
-npx tsx scripts/gc-orchestrator-state.ts --dry-run
+npx tsx -e "
+  import { assertValidEnvelope } from './src/validate-envelope.ts';
+  import env from './examples/handoff-envelope.writing_plans.json' assert { type: 'json' };
+  assertValidEnvelope(env);
+  console.log('valid');
+"
 ```
 
 ---
 
-## Design Principles (from the original multi-agent E2E design)
+## Credit
 
-1. **Contract-first** – Agents communicate only through validated envelopes.
-2. **Separation of concerns** – High-reasoning models for planning/review; faster/cheaper models for coding when appropriate.
-3. **Human-in-the-loop by design** – Clear, forced escalation paths instead of silent failures.
-4. **Budget & loop protection** – Hard limits on iterations and remaining budget ratio.
-5. **Auditable** – Every handoff is a first-class artifact with metrics and risks.
-6. **Idempotent state** – State lives on a dedicated branch and can be cleaned safely.
-
----
-
-## Next Steps / Extension Points
-
-- Wire real Claude / other model agents via MCP or API
-- Add LangGraph or custom orchestrator loop
-- Integrate with PR checks (require successful `review` stage before merge)
-- Expand payload schemas for domain-specific artifacts
+Workflow shape and philosophy heavily inspired by  
+[obra/superpowers](https://github.com/obra/superpowers)  
+(brainstorming → writing-plans → subagent-driven-development → two-stage review → TDD).
 
 ---
 
