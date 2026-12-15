@@ -1,0 +1,40 @@
+{
+  "run_id": "b7e2c1a0-4f3d-4e8b-9c2a-1d5e6f7a8b9c",
+  "task_id": "feat-multi-agent-v2",
+  "stage": "brainstorming",
+  "status": "ok",
+  "handoff_to": "planning_agent",
+  "metrics": {
+    "iteration": 1,
+    "max_iterations": 12,
+    "tokens_used": 4800,
+    "estimated_cost_usd": 0.11,
+    "duration_ms": 21000,
+    "budget_remaining_ratio": 0.96
+  },
+  "summary_md": "## Brainstorming complete\n\nUser wants a multi-agent orchestration system that forces design-before-code, bite-sized tasks, and two-stage review. Design captured below.",
+  "artifacts": [
+    {
+      "name": "design.md",
+      "path_or_url": "docs/design-feat-multi-agent-v2.md",
+      "kind": "design_doc",
+      "description": "Agreed design document"
+    }
+  ],
+  "open_risks": [],
+  "next_action": "Produce a writing_plans envelope with bite-sized tasks",
+  "payload": {
+    "intent": "Build a contract-first multi-agent CI/CD system that prevents agents from jumping straight into code, enforces TDD, and reviews each task twice (spec then quality).",
+    "design_summary": "Linear stage pipeline: brainstorming → writing_plans → coding (fresh subagent per task) → test_summary → spec_review → quality_review → final review. Strict JSON handoff envelopes. Decision engine forces revision on TDD skips, failed tests, or blocking review findings.",
+    "alternatives_considered": [
+      "Single planning stage (rejected – too coarse)",
+      "One review stage only (rejected – misses early spec drift)",
+      "Inline execution without subagents (kept as optional mode)"
+    ],
+    "open_questions": [
+      "Should worktree isolation be mandatory for every feature?",
+      "Max parallel subagents?"
+    ],
+    "design_doc_path": "docs/design-feat-multi-agent-v2.md"
+  }
+}

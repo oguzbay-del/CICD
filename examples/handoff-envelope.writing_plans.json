@@ -1,0 +1,70 @@
+{
+  "run_id": "b7e2c1a0-4f3d-4e8b-9c2a-1d5e6f7a8b9c",
+  "task_id": "feat-multi-agent-v2",
+  "parent_plan_id": "plan-2026-12-16-multi-agent-v2",
+  "stage": "writing_plans",
+  "status": "ok",
+  "handoff_to": "coding_agent",
+  "metrics": {
+    "iteration": 2,
+    "max_iterations": 12,
+    "tokens_used": 7200,
+    "estimated_cost_usd": 0.16,
+    "duration_ms": 18500,
+    "budget_remaining_ratio": 0.91
+  },
+  "summary_md": "## Implementation plan ready\n\nFour bite-sized tasks. Each has exact file paths and verification steps. TDD required on all coding tasks.",
+  "artifacts": [
+    {
+      "name": "plan.md",
+      "path_or_url": "docs/plans/2026-12-16-multi-agent-v2.md",
+      "kind": "plan"
+    }
+  ],
+  "open_risks": [],
+  "next_action": "Dispatch coding subagents (one per task) in subagent_per_task mode",
+  "payload": {
+    "goal": "Ship multi-agent orchestration v2 with Superpowers-inspired workflow",
+    "architecture": "Contract-first envelopes, decision engine with task-level revision, two-stage review (spec then quality).",
+    "tech_stack": ["TypeScript", "Ajv", "GitHub Actions", "Node 22"],
+    "spec_path": "docs/design-feat-multi-agent-v2.md",
+    "tasks": [
+      {
+        "id": "t1",
+        "title": "Update JSON Schema to v2 stages",
+        "description": "Add brainstorming, writing_plans, spec_review, quality_review and richer task payloads.",
+        "files": ["schemas/agent-handoff-contract.v2.json"],
+        "verification": ["npx ajv validate -s schemas/agent-handoff-contract.v2.json -d examples/handoff-envelope.brainstorming.json"],
+        "estimated_minutes": 5,
+        "tdd_required": false
+      },
+      {
+        "id": "t2",
+        "title": "Port types and decision-engine to v2",
+        "files": ["src/types.ts", "src/decision-engine.ts"],
+        "verification": ["npm run build"],
+        "depends_on": ["t1"],
+        "estimated_minutes": 8,
+        "tdd_required": true
+      },
+      {
+        "id": "t3",
+        "title": "Add example envelopes for new stages",
+        "files": ["examples/handoff-envelope.brainstorming.json", "examples/handoff-envelope.writing_plans.json"],
+        "verification": ["ls examples/handoff-envelope.*.json | wc -l"],
+        "depends_on": ["t1"],
+        "estimated_minutes": 4,
+        "tdd_required": false
+      },
+      {
+        "id": "t4",
+        "title": "Update README with v2 workflow diagram",
+        "files": ["README.md"],
+        "verification": ["grep -q 'brainstorming' README.md"],
+        "depends_on": ["t2", "t3"],
+        "estimated_minutes": 5,
+        "tdd_required": false
+      }
+    ]
+  }
+}
