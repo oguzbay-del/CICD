@@ -1,0 +1,25 @@
+{
+  "name": "multi-agent-cicd-orchestration",
+  "version": "1.0.0",
+  "description": "Multi-agent E2E development orchestration with strict handoff contracts, decision engine, and state management",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "validate:example": "tsx scripts/run-stage-agent.ts",
+    "gc": "tsx scripts/gc-orchestrator-state.ts",
+    "resume": "tsx scripts/resume-from-human-approval.ts"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
