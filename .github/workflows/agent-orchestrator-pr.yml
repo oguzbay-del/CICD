@@ -1,0 +1,78 @@
+name: Agent Orchestrator (PR)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: "Task ID (defaults to PR number)"
+        required: false
+        type: string
+      stage:
+        description: "Stage to run"
+        required: false
+        default: "planning"
+        type: choice
+        options:
+          - planning
+          - coding
+          - test_summary
+          - review
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: agent-orch-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  orchestrate:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determine task id & stage
+        id: meta
+        run: |
+          TASK_ID="${{ github.event.inputs.task_id || github.event.pull_request.number || github.run_id }}"
+          STAGE="${{ github.event.inputs.stage || 'planning' }}"
+          echo "task_id=$TASK_ID" >> $GITHUB_OUTPUT
+          echo "stage=$STAGE" >> $GITHUB_OUTPUT
+          echo "run_id=$(uuidgen)" >> $GITHUB_OUTPUT
+
+      - name: Run stage agent (demo)
+        env:
+          TASK_ID: ${{ steps.meta.outputs.task_id }}
+          RUN_ID: ${{ steps.meta.outputs.run_id }}
+          STAGE: ${{ steps.meta.outputs.stage }}
+          STATE_DIR: .orchestrator-state
+        run: npx tsx scripts/run-stage-agent.ts
+
+      - name: Upload state artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: orchestrator-state-${{ steps.meta.outputs.task_id }}
+          path: .orchestrator-state/
+          retention-days: 14
+
+      # In a full implementation you would also:
+      # - Push the state to the orchestrator-state branch under state/<task_id>/
+      # - Post a PR comment with the summary_md and decision
+      # - Set a required status check based on final_status

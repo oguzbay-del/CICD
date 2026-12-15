@@ -1,0 +1,56 @@
+name: Weekly Orchestrator State Garbage Collection
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"   # Every Monday 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: "Retention period in days"
+        required: false
+        default: "14"
+        type: string
+      dry_run:
+        description: "Only list candidates (true/false)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: weekly-orchestrator-state-gc
+  cancel-in-progress: false
+
+jobs:
+  gc-state-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run garbage collector
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_FULL: ${{ github.repository }}
+          STATE_BRANCH: "orchestrator-state"
+          RETENTION_DAYS: ${{ github.event.inputs.retention_days || '14' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: npx tsx scripts/gc-orchestrator-state.ts
