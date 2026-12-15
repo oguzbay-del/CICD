@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/agent-handoff-contract.v1.json",
+  "title": "AgentHandoffEnvelope",
+  "description": "Standard handoff contract between stages (planning, coding, test_summary, review) in a multi-agent E2E development orchestration system.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "task_id",
+    "stage",
+    "status",
+    "handoff_to",
+    "metrics",
+    "summary_md",
+    "artifacts",
+    "open_risks",
+    "next_action",
+    "payload"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for the entire orchestration run"
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable task identifier (often matches PR number or issue id)"
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["planning", "coding", "test_summary", "review"],
+      "description": "Current stage of the pipeline"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ok", "needs_revision", "blocked", "escalated_to_human"],
+      "description": "Outcome of the current stage"
+    },
+    "handoff_to": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Next agent role (e.g. 'coding_agent', 'review_agent') or 'human'"
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iteration", "max_iterations", "tokens_used", "estimated_cost_usd", "duration_ms", "budget_remaining_ratio"],
+      "properties": {
+        "iteration": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_iterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tokens_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "budget_remaining_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "summary_md": {
+      "type": "string",
+      "description": "Human-readable markdown summary of what was done in this stage"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "path_or_url", "kind"],
+        "properties": {
+          "name": { "type": "string" },
+          "path_or_url": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["file", "diff", "test_report", "diagram", "other"]
+          },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "open_risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "description"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "critical"]
+          },
+          "description": { "type": "string" },
+          "mitigation": { "type": "string" }
+        }
+      }
+    },
+    "next_action": {
+      "type": "string",
+      "description": "Recommended next concrete action"
+    },
+    "payload": {
+      "description": "Stage-specific payload. Structure depends on the value of 'stage'."
+    },
+    "secrets_exposed": {
+      "type": "boolean",
+      "description": "Set to true if any secret or credential was detected in outputs"
+    },
+    "requires_human_approval": {
+      "type": "boolean",
+      "description": "Explicit request for human review before continuing"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "stage": { "const": "planning" } }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["requirements", "architecture_notes", "task_breakdown", "estimated_complexity"],
+            "properties": {
+              "requirements": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "architecture_notes": { "type": "string" },
+              "task_breakdown": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "title", "owner_role"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "title": { "type": "string" },
+                    "owner_role": { "type": "string" },
+                    "depends_on": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  }
+                }
+              },
+              "estimated_complexity": {
+                "type": "string",
+                "enum": ["low", "medium", "high", "very_high"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "stage": { "const": "coding" } }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["files_changed", "commit_message", "tests_added"],
+            "properties": {
+              "files_changed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "action"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "action": {
+                      "type": "string",
+                      "enum": ["created", "modified", "deleted"]
+                    },
+                    "lines_added": { "type": "integer" },
+                    "lines_removed": { "type": "integer" }
+                  }
+                }
+              },
+              "commit_message": { "type": "string" },
+              "tests_added": { "type": "boolean" },
+              "notes": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "stage": { "const": "test_summary" } }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["test_results", "coverage_percent"],
+            "properties": {
+              "test_results": {
+                "type": "object",
+                "required": ["passed", "failed", "skipped"],
+                "properties": {
+                  "passed": { "type": "integer", "minimum": 0 },
+                  "failed": { "type": "integer", "minimum": 0 },
+                  "skipped": { "type": "integer", "minimum": 0 },
+                  "details": { "type": "string" }
+                }
+              },
+              "coverage_percent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "flaky_tests": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "stage": { "const": "review" } }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["review_decision", "comments"],
+            "properties": {
+              "review_decision": {
+                "type": "string",
+                "enum": ["approve", "request_changes", "comment"]
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "body", "severity"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "line": { "type": "integer" },
+                    "body": { "type": "string" },
+                    "severity": {
+                      "type": "string",
+                      "enum": ["nit", "suggestion", "blocking"]
+                    }
+                  }
+                }
+              },
+              "overall_quality": {
+                "type": "string",
+                "enum": ["excellent", "good", "acceptable", "poor"]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
